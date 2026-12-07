@@ -72,6 +72,13 @@ def fake_transformer_lens(
             sys.modules[PROVIDER_MODULE] = prev_module
         if prev_attr is not _MISSING:
             setattr(providers_pkg, "transformer_lens", prev_attr)
+        for module in (
+            sys.modules.get(PROVIDER_MODULE),
+            providers_pkg.__dict__.get("transformer_lens"),
+        ):
+            assert (
+                getattr(module, "TransformerBridge", None) is not FakeTransformerBridge
+            )
 
 
 @pytest.mark.anyio
@@ -117,17 +124,6 @@ def test_transformer_lens_requires_version_4(
     message = str(raised.value.message)
     assert "requires at least version 4.0.0 of package transformer_lens" in message
     assert "you have version 3.0.0 installed" in message
-
-
-def test_fake_transformer_lens_does_not_leak() -> None:
-    """Runs after the fake-based tests; the provider module must not stay bound to the fake."""
-    import inspect_ai.model._providers as providers_pkg
-
-    for module in (
-        sys.modules.get(PROVIDER_MODULE),
-        providers_pkg.__dict__.get("transformer_lens"),
-    ):
-        assert getattr(module, "TransformerBridge", None) is not FakeTransformerBridge
 
 
 @pytest.mark.anyio
